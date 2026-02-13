@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Go88 MD5 - Account System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+        body { background: #000; font-family: 'Segoe UI', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; color: white; }
+        #main-container { width: 100vw; height: 100vh; background: radial-gradient(circle, #5e0000, #000); position: relative; display: none; flex-direction: column; align-items: center; }
+
+        /* LOADING SCREEN */
+        #loading-screen { position: fixed; inset: 0; background: #000; z-index: 4000; display: none; flex-direction: column; justify-content: center; align-items: center; }
+        .spinner { width: 50px; height: 50px; border: 5px solid #333; border-top: 5px solid gold; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* AUTH BOX */
+        .auth-overlay { position: fixed; inset: 0; background: #1a0000; z-index: 2000; display: flex; justify-content: center; align-items: center; }
+        .auth-box { background: rgba(0,0,0,0.95); border: 2px solid gold; padding: 25px; border-radius: 15px; width: 320px; text-align: center; box-shadow: 0 0 20px gold; }
+        .tab-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: #333; color: #aaa; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        .tab-btn.active { background: gold; color: black; }
+        
+        input { width: 100%; padding: 12px; margin-bottom: 10px; background: #222; border: 1px solid #444; color: white; border-radius: 5px; outline: none; }
+        input:focus { border-color: gold; }
+        .btn-action { width: 100%; padding: 12px; background: gold; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; color: black; }
+
+        /* SETUP NICKNAME OVERLAY */
+        #setup-nick-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 3000; display: none; justify-content: center; align-items: center; }
+
+        /* HEADER & TABLE */
+        .header { width: 100%; padding: 10px 15px; display: flex; justify-content: space-between; background: rgba(0,0,0,0.8); border-bottom: 2px solid gold; align-items: center; }
+        .table-area { position: relative; width: 98%; height: 320px; background: #700000; border: 5px solid #d4af37; border-radius: 160px; margin-top: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; }
+        .bet-box { width: 120px; height: 120px; border-radius: 50%; border: 4px solid gold; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #111; }
+        
+        /* BOWL & DICE */
+        #bowl { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, #444, #111); border-radius: 50%; border: 2px solid gold; display: flex; justify-content: center; align-items: center; z-index: 20; }
+        .dice { width: 35px; height: 35px; background: white; color: black; border-radius: 6px; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 22px; margin: 0 2px; }
+
+        /* PROGRESS BAR FOR DEPOSIT */
+        .prog-bg { width: 100%; height: 4px; background: #333; margin-top: 5px; }
+        .prog-bar { height: 100%; background: #0f0; width: 0%; }
+
+        .popup-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 1500; justify-content: center; align-items: center; }
+        .popup-window { background: #1a1a1a; border: 2px solid gold; border-radius: 10px; width: 350px; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="loading-screen">
+    <div class="spinner"></div>
+    <div style="margin-top:15px; color:gold;">ĐANG TẢI DỮ LIỆU...</div>
+</div>
+
+<div id="auth-container" class="auth-overlay">
+    <div class="auth-box">
+        <h2 style="color:gold; margin-bottom:20px;">GO88 MD5</h2>
+        <div class="tab-group">
+            <button id="tab-login" class="tab-btn active" onclick="toggleAuth('login')">ĐĂNG NHẬP</button>
+            <button id="tab-reg" class="tab-btn" onclick="toggleAuth('reg')">ĐĂNG KÝ</button>
+        </div>
+        
+        <div id="login-form">
+            <input type="text" id="l-user" placeholder="Tên đăng nhập">
+            <input type="password" id="l-pass" placeholder="Mật khẩu">
+            <button class="btn-action" onclick="handleLogin()">ĐĂNG NHẬP</button>
+        </div>
+
+        <div id="reg-form" style="display:none;">
+            <input type="text" id="r-user" placeholder="Tên đăng nhập (viết liền)">
+            <input type="password" id="r-pass" placeholder="Mật khẩu">
+            <input type="password" id="r-pass-confirm" placeholder="Xác nhận mật khẩu">
+            <button class="btn-action" style="background:#00ff00;" onclick="handleRegister()">ĐĂNG KÝ NGAY</button>
+        </div>
+    </div>
+</div>
+
+<div id="setup-nick-overlay">
+    <div class="auth-box">
+        <h3 style="color:gold; margin-bottom:15px;">TÊN NHÂN VẬT</h3>
+        <p style="font-size:12px; color:#ccc; margin-bottom:10px;">Vui lòng đặt biệt danh hiển thị trong game</p>
+        <input type="text" id="new-nickname" placeholder="Nhập tên nhân vật...">
+        <button class="btn-action" onclick="saveNickname()">BẮT ĐẦU CHƠI</button>
+    </div>
+</div>
+
+<div id="main-container">
+    <div class="header">
+        <div onclick="openProfile()" style="cursor:pointer; color:#00f2ff; font-weight:bold;">👤 <span id="display-nick">...</span></div>
+        <div>
+            <button onclick="openDeposit()" style="background:gold; border:none; padding:5px 10px; border-radius:4px; font-weight:bold;">NẠP</button>
+            <span id="balance" style="margin-left:10px; color:gold; font-weight:bold;">💰 0</span>
+        </div>
+    </div>
+
+    <div class="table-area">
+        <div class="bet-box" style="color:#00f2ff;" onclick="openBetPopup('TÀI')">
+            <span style="font-size:10px; color:#aaa;">👤 1,245</span>
+            <span class="label">TÀI</span>
+            <div id="my-bet-tai" style="font-size:11px; color:#0f0;"></div>
+        </div>
+        <div style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:150px; height:150px;">
+            <div id="plate" style="width:100%; height:100%; background:#eee; border-radius:50%; border:6px solid #ccc; display:flex; justify-content:center; align-items:center; position:relative;">
+                <div id="d1" class="dice">?</div><div id="d2" class="dice">?</div><div id="d3" class="dice">?</div>
+                <div id="bowl" onmousedown="startDrag(event)" ontouchstart="startDrag(event)"><div id="timer-bowl" style="font-size:40px; color:yellow; font-weight:bold;">60</div></div>
+            </div>
+        </div>
+        <div class="bet-box" style="color:#ff004c;" onclick="openBetPopup('XỈU')">
+            <span style="font-size:10px; color:#aaa;">👤 1,082</span>
+            <span class="label">XỈU</span>
+            <div id="my-bet-xiu" style="font-size:11px; color:#0f0;"></div>
+        </div>
+    </div>
+
+    <div id="deposit-popup" class="popup-overlay">
+        <div class="popup-window">
+            <h3 style="color:gold;">NẠP TIỀN</h3>
+            <input type="number" id="dep-amt" placeholder="Số tiền nạp..." style="margin:15px 0;">
+            <button class="btn-action" style="background:#0f0;" onclick="startDeposit()">XÁC NHẬN</button>
+            <div style="margin-top:15px; max-height:100px; overflow-y:auto;">
+                <table style="width:100%; font-size:11px;" id="dep-list"></table>
+            </div>
+            <button onclick="closePop('deposit-popup')" style="margin-top:10px; background:none; border:none; color:gray;">Đóng</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let userData = null;
+    let balance = 0;
+    let myBets = {"TÀI":0, "XỈU":0};
+    let gameState = "BETTING";
+
+    // --- XỬ LÝ ĐĂNG KÝ / ĐĂNG NHẬP ---
+    function toggleAuth(type) {
+        document.getElementById('login-form').style.display = type === 'login' ? 'block' : 'none';
+        document.getElementById('reg-form').style.display = type === 'reg' ? 'block' : 'none';
+        document.getElementById('tab-login').className = type === 'login' ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('tab-reg').className = type === 'reg' ? 'tab-btn active' : 'tab-btn';
+    }
+
+    function handleRegister() {
+        const u = document.getElementById('r-user').value.trim().toLowerCase();
+        const p = document.getElementById('r-pass').value;
+        const pc = document.getElementById('r-pass-confirm').value;
+
+        if(!u || !p) return alert("Vui lòng điền đủ thông tin!");
+        if(p !== pc) return alert("Mật khẩu xác nhận không khớp!");
+        if(localStorage.getItem('user_'+u)) return alert("Tên đăng nhập đã tồn tại!");
+
+        // Lưu tài khoản nhưng chưa có nickname
+        const newUser = { username: u, password: p, nickname: "", balance: 0, betHistory: [], depHistory: [] };
+        localStorage.setItem('user_'+u, JSON.stringify(newUser));
+        alert("Đăng ký thành công! Hãy đăng nhập.");
+        toggleAuth('login');
+    }
+
+    function handleLogin() {
+        const u = document.getElementById('l-user').value.trim().toLowerCase();
+        const p = document.getElementById('l-pass').value;
+        const stored = JSON.parse(localStorage.getItem('user_'+u));
+
+        if(!stored || stored.password !== p) return alert("Tài khoản hoặc mật khẩu sai!");
+
+        userData = stored;
+        balance = userData.balance;
+        
+        showLoading(() => {
+            document.getElementById('auth-container').style.display = 'none';
+            // Kiểm tra xem đã có nickname chưa
+            if(!userData.nickname) {
+                document.getElementById('setup-nick-overlay').style.display = 'flex';
+            } else {
+                enterGame();
+            }
+        });
+    }
+
+    function saveNickname() {
+        const nick = document.getElementById('new-nickname').value.trim();
+        if(nick.length < 3) return alert("Tên quá ngắn!");
+        userData.nickname = nick;
+        saveData();
+        document.getElementById('setup-nick-overlay').style.display = 'none';
+        enterGame();
+    }
+
+    function enterGame() {
+        document.getElementById('main-container').style.display = 'flex';
+        document.getElementById('display-nick').innerText = userData.nickname;
+        updateUI();
+        startLoop();
+    }
+
+    // --- GAME ENGINE ---
+    function startLoop() {
+        let timeLeft = 60;
+        gameState = "BETTING";
+        myBets = {"TÀI":0, "XỈU":0};
+        document.getElementById('bowl').style.opacity = "1";
+        document.getElementById('bowl').style.transform = "translate(0,0)";
+
+        let t = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer-bowl').innerText = timeLeft;
+            if(timeLeft <= 0) {
+                clearInterval(t);
+                gameState = "WAITING";
+                document.getElementById('timer-bowl').innerText = "MỞ";
+            }
+        }, 1000);
+    }
+
+    function openBowl() {
+        gameState = "RESULT";
+        const d = [Math.floor(Math.random()*6)+1, Math.floor(Math.random()*6)+1, Math.floor(Math.random()*6)+1];
+        document.getElementById('d1').innerText = d[0];
+        document.getElementById('d2').innerText = d[1];
+        document.getElementById('d3').innerText = d[2];
+        
+        let sum = d[0]+d[1]+d[2];
+        let res = sum >= 11 ? "TÀI" : "XỈU";
+        
+        if(myBets[res] > 0) {
+            let win = myBets[res] * 1.98;
+            balance += win;
+            alert("Chúc mừng! Bạn thắng: " + win.toLocaleString());
+        }
+        saveData();
+        updateUI();
+        setTimeout(startLoop, 5000);
+    }
+
+    // --- NẠP TIỀN & UI ---
+    function startDeposit() {
+        let amt = parseInt(document.getElementById('dep-amt').value);
+        if(amt < 50000) return alert("Nạp tối thiểu 50.000đ");
+        
+        let entry = { amt, status: "Đang duyệt", prog: 0, id: Date.now() };
+        userData.depHistory.unshift(entry);
+        updateUI();
+        
+        let time = Math.floor(Math.random()*30000) + 30000;
+        let start = Date.now();
+        let itv = setInterval(() => {
+            let elap = Date.now() - start;
+            entry.prog = (elap/time)*100;
+            updateUI();
+            if(elap >= time) {
+                clearInterval(itv);
+                entry.status = "Thành công";
+                balance += amt;
+                saveData();
+                updateUI();
+            }
+        }, 1000);
+    }
+
+    function saveData() {
+        userData.balance = balance;
+        localStorage.setItem('user_'+userData.username, JSON.stringify(userData));
+    }
+
+    function updateUI() {
+        document.getElementById('balance').innerText = "💰 " + balance.toLocaleString();
+        document.getElementById('my-bet-tai').innerText = myBets["TÀI"] > 0 ? "Bạn: "+myBets["TÀI"].toLocaleString() : "";
+        document.getElementById('my-bet-xiu').innerText = myBets["XỈU"] > 0 ? "Bạn: "+myBets["XỈU"].toLocaleString() : "";
+        
+        document.getElementById('dep-list').innerHTML = userData.depHistory.map(h => `
+            <tr>
+                <td>+${h.amt.toLocaleString()}</td>
+                <td style="color:${h.status==='Thành công'?'#0f0':'gold'}">${h.status}</td>
+                <td width="50%"><div class="prog-bg"><div class="prog-bar" style="width:${h.prog}%"></div></div></td>
+            </tr>
+        `).join('');
+    }
+
+    function showLoading(cb) {
+        document.getElementById('loading-screen').style.display='flex';
+        setTimeout(() => { document.getElementById('loading-screen').style.display='none'; cb(); }, 2000);
+    }
+
+    // --- KÉO BÁT ---
+    let isDrag = false;
+    function startDrag() { if(gameState==="WAITING") isDrag = true; }
+    document.addEventListener('touchmove', (e) => {
+        if(!isDrag) return;
+        let t = e.touches[0];
+        document.getElementById('bowl').style.transform = `translate(${t.clientX-200}px, ${t.clientY-300}px)`;
+        if(t.clientY < 300) { isDrag = false; document.getElementById('bowl').style.opacity="0"; openBowl(); }
+    });
+
+    function openBetPopup(s) { if(gameState==="BETTING") { let a = prompt("Nhập số tiền cược:"); if(a && balance >= a) { balance -= a; myBets[s] += parseInt(a); updateUI(); } } }
+    function openDeposit() { document.getElementById('deposit-popup').style.display='flex'; }
+    function closePop(id) { document.getElementById(id).style.display='none'; }
+</script>
+</body>
+</html>
